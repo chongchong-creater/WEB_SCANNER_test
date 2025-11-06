@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Lenyen — WEB Scanner</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="wrap">
+    <header class="header">
+      <div>
+        <h1 class="title">WEB Scanner</h1>
+        <p class="subtitle">원하는 모듈을 선택하여 취약점 진단을 수행할 수 있는 웹 취약점 스캐너입니다</p>
+      </div>
+      <div class="top-summary">
+        {% if results %}
+          {% for r in results %}
+            {# skip status pill for informational modules (like web_info) #}
+            {% if 'web_info' in r.name | lower %}
+              <div class="summary-item info">
+                <div class="label">{{ r.name.split(' ')[0] }}</div>
+                <div class="status small">정보</div>
+              </div>
+            {% else %}
+              <div class="summary-item">
+                <div class="label">{{ r.name.split(' ')[0] }}</div>
+                {% if r.vuln_code == 'VULNERABLE' %}
+                  <div class="status pill red">취약</div>
+                {% elif r.vuln_code == 'NO_VULN' %}
+                  <div class="status pill green">안전</div>
+                {% else %}
+                  <div class="status pill gray">알 수 없음</div>
+                {% endif %}
+              </div>
+            {% endif %}
+          {% endfor %}
+        {% else %}
+          <div class="summary-empty">ㅎㅅㅎ</div>
+        {% endif %}
+      </div>
+    </header>
+
+    <main class="main">
+      <aside class="panel panel-form">
+        <form method="post" action="{{ url_for('run_scan') }}">
+          <label class="field">
+            <span>Target URL</span>
+            <input type="text" name="target" value="{{ target or '' }}" placeholder="https://example.com/page.php?param=1" required>
+          </label>
+
+          <fieldset class="modules">
+            <legend>Modules</legend>
+            {% for key, m in modules.items() %}
+              <label class="checkbox">
+                <input type="checkbox" name="modules" value="{{ key }}" {% if key in selected %}checked{% endif %}>
+                <span>{{ m.label }}</span>
+              </label>
+            {% endfor %}
+          </fieldset>
+
+          <label class="field2">
+            <span>Payload 파일 (선택 사항)</span>
+            <input type="text" name="payload_file" value="{{ payload_file or '' }}" placeholder="예: payloads/custom_payloads.txt">
+            <div class="hint">기본 페이로드 대신 사용자 지정 페이로드 파일을 사용하려면 경로를 입력하세요.</div>
+          </label>
+          <div class="actions">
+            <button class="btn primary" type="submit">Scan</button>
+            <button class="btn" type="button" onclick="document.querySelector('form').reset();">Reset</button>
+          </div>
+
+          
+        </form>
+      </aside>
+
+      <section class="panel panel-results">
+        {% if results %}
+          <h2 class="results-title">Module results</h2>
+          <div class="results-grid">
+            {% for r in results %}
+              <article class="result-card {% if r.vuln_code=='VULNERABLE' %}result-bad{% elif r.vuln_code=='NO_VULN' %}result-good{% else %}result-unknown{% endif %}">
+                <header class="result-head">
+                  <div class="meta">
+                    <strong class="mod-name">{{ r.name }}</strong>
+                    <div class="exit small">exit {{ r.code }}</div>
+                  </div>
+                  <div class="result-status">
+                    {% if 'web_info' in r.name | lower %}
+                      <div class="status info">정보</div>
+                    {% else %}
+                      {% if r.vuln_code == 'VULNERABLE' %}
+                        <div class="status pill red big">취약</div>
+                      {% elif r.vuln_code == 'NO_VULN' %}
+                        <div class="status pill green big">안전</div>
+                      {% else %}
+                        <div class="status pill gray big">알 수 없음</div>
+                      {% endif %}
+                    {% endif %}
+                  </div>
+                </header>
+                <pre class="output">{{ r.output }}</pre>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty">아직 검사 결과가 없습니다. 모듈을 선택하고 Scan을 누르세요.</div>
+        {% endif %}
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="note">주의: 판정은 휴리스틱 기반입니다. <strong>취약</strong>으로 표시되면 반드시 수동 검증하세요.</div>
+    </footer>
+  </div>
+</body>
+</html>
